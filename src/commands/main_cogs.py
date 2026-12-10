@@ -134,10 +134,10 @@ class MainCommands(commands.Cog):
         event: str,
         cave_type: str | None = None
     ):
-        task = send_data(ore_name=ore_name, ore_rarity=base_rarity, cave_type=cave_type, ore_tier=tier,
+        await ctx.defer()
+        await send_data(ore_name=ore_name, ore_rarity=base_rarity, cave_type=cave_type, ore_tier=tier,
             ore_type=ore_type, event=event, world=world, username=username, loadout=loadout,
             blocks_mined=blocks_mined, manual_tracked=True)
-        asyncio.create_task(task) 
         await ctx.respond(content="Sent")
 
     @commands.slash_command(description="Set a message that will be sent with global tracks.")
