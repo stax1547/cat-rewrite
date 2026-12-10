@@ -4,6 +4,7 @@ import traceback
 from typing import NoReturn
 
 import config
+import discord_socket
 from commands.cogs import setup_commands
 from defs import *
 from embeds import send_data
@@ -92,6 +93,32 @@ async def update_presence() -> NoReturn:
 def fix_up_database() -> None:
     return
 
+#'author': {'username': 'rex3 ore tracker', 'id': '1259168578419163166', 'global_name': None, 'discriminator': '0000', 'bot': True, 'avatar': None},
+
+class Author():
+    username: str
+    id: int
+
+    def __init__(self, data: dict[str, Any]):
+        self.username = data["username"]
+        self.id = int(data["id"])
+
+# We only care about the important things
+class MessageData():
+    embeds: list[discord.Embed]
+    content: str
+    channel_id: int
+    author: Author
+    guild_id: int
+
+    def __init__(self, embeds: list[list[str, Any]], content: str, channel_id: str | int, author: dict[str, Any], guild_id: str | int):
+        self.content = content
+        self.channel_id = int(channel_id)
+        self.author = Author(author)
+        self.guild_id = int(guild_id)
+        self.embeds = []
+        for embed in embeds:
+            self.embeds.append(discord.Embed.from_dict(embed))
 
 def main() -> None:
     """
@@ -120,19 +147,16 @@ def main() -> None:
 
         print("Ready")  # stax; do not remove this!
 
-    @bot.listen()
-    async def on_message(message: discord.Message) -> None:
+    async def on_message(message: MessageData) -> None:
         if not bot.is_ready():
             return
 
-        if message.channel.id in REX_TRACKER_CHANNEL_IDS and message.author.id in REX_WEBHOOK_UIDS:
-            message_data: discord.Message = await message.channel.fetch_message(
-                message.id)  # stax; needed because webhooks dont contain embed data in on_message
-            embed_data: discord.Embed = message_data.embeds[0]
+        if message.channel_id in REX_TRACKER_CHANNEL_IDS and message.author.id in REX_WEBHOOK_UIDS:
+            embed_data: discord.Embed = message.embeds[0]
 
             world: str | None = embed_data.description
             fields: list[discord.EmbedField] = embed_data.fields
-            ore_type: str = TYPE_BY_CHANNEL_IDS[message.channel.id]
+            ore_type: str = TYPE_BY_CHANNEL_IDS[message.channel_id]
 
             if embed_data.title is None:
                 logger.error("[on_message] Found a valid message but failed to parse the embed title!\nTitle: None")
@@ -173,10 +197,20 @@ def main() -> None:
                 manual_tracked=False,
             )
 
+    async def on_event(event: str, data: dict[str, Any]) -> None:
+        if event != "MESSAGE_CREATE":
+            return
+        message_data = MessageData(data["embeds"], data["content"], data["channel_id"], data["author"], data["guild_id"])
+        await on_message(message=message_data)
+
     try:
         create_database()
         #fix_up_database()
         setup_commands(bot)
+
+        socket_setup = discord_socket.DiscordSocketSetup(token=config.PLR_TOKEN, parser=on_event)
+        socket = discord_socket.DiscordSocket(ds_setup=socket_setup, logger=logger)
+        socket.start()
 
         bot.run(config.BOT_TOKEN)
     except:

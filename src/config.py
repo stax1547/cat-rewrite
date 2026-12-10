@@ -13,6 +13,7 @@ if dotenv_values is None:
 # If any of these are missing from the file it will fail, which is what we want
 DEV_MODE: bool = eval(dotenv_values["DEV_MODE"]) if dotenv_values["DEV_MODE"] is not None else False
 BOT_TOKEN: str = dotenv_values["BOT_TOKEN"]
+PLR_TOKEN: str = dotenv_values["PLR_TOKEN"] # Gonna need to use another user token for handling events because Discord is an ass with intent requests
 
 # It's fine if this one is missing
 WEBHOOK_LINK: str | None = dotenv_values.get("GLAGGLELAND_WEBHOOK", None)
